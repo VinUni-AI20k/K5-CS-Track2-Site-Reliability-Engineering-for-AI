@@ -23,6 +23,7 @@ Dùng token:
          -H "Content-Type: application/json" \\
          -d '{"question": "what is docker?"}'
 """
+import asyncio
 import os
 import time
 import logging
@@ -145,7 +146,7 @@ async def ask_agent(
     cost_guard.check_budget(username)
 
     # Gọi LLM (mock)
-    response_text = ask(body.question)
+    response_text = await asyncio.to_thread(ask, body.question)
 
     # ✅ Ghi nhận usage (mock token count)
     input_tokens = len(body.question.split()) * 2
@@ -157,7 +158,7 @@ async def ask_agent(
         "answer": response_text,
         "usage": {
             "requests_remaining": rate_info["remaining"],
-            "budget_remaining_usd": usage.total_cost_usd,
+            "budget_remaining_usd": max(0, cost_guard.daily_budget_usd - usage.total_cost_usd),
         },
     }
 
@@ -171,6 +172,7 @@ def my_usage(user: dict = Depends(verify_token)):
 @app.get("/admin/stats")
 def admin_stats(user: dict = Depends(verify_token)):
     """Admin only: xem tổng stats."""
+    cost_guard._ensure_current_day()
     if user["role"] != "admin":
         raise HTTPException(403, "Admin only")
     return {

@@ -50,6 +50,10 @@ Mỗi request `POST /chat` tạo ra một Trace trên Langfuse với cấu trúc
 
 ### Cách hoạt động
 
+#### Quyền riêng tư trong demo này
+
+Ba decorator đặt `capture_input=False` và `capture_output=False`. Generation chỉ gửi metadata redacted gồm độ dài prompt/response; không gửi nội dung người dùng hoặc câu trả lời lên Langfuse. Không bỏ tùy chọn này khi dùng dữ liệu thật nếu chưa có chính sách xử lý PII.
+
 #### a. `@observe` decorator
 
 Thay vì viết code tracing thủ công, Langfuse dùng decorator `@observe` để tự động:

@@ -9,6 +9,11 @@ Tất cả config đọc từ environment variables.
 import os
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load this lab folder's .env while allowing real process environment to take precedence.
+load_dotenv(Path(__file__).resolve().with_name(".env"), override=False)
 
 
 @dataclass
@@ -31,7 +36,7 @@ class Settings:
     # Security
     api_key: str = field(default_factory=lambda: os.getenv("AGENT_API_KEY", ""))
     allowed_origins: list = field(
-        default_factory=lambda: os.getenv("ALLOWED_ORIGINS", "*").split(",")
+        default_factory=lambda: [origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "*").split(",") if origin.strip()]
     )
 
     def validate(self):
@@ -41,6 +46,8 @@ class Settings:
             warnings.append("OPENAI_API_KEY not set — using mock LLM")
         if not self.api_key and self.environment == "production":
             raise ValueError("AGENT_API_KEY must be set in production!")
+        if self.environment == "production" and (not self.allowed_origins or "*" in self.allowed_origins):
+            raise ValueError("ALLOWED_ORIGINS must list explicit origins in production; wildcard is not allowed.")
         for w in warnings:
             logging.warning(w)
         return self

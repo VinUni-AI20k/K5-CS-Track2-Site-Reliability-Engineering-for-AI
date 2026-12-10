@@ -15,6 +15,7 @@ import logging
 import json
 import time
 from datetime import datetime, timezone
+import asyncio
 from contextlib import asynccontextmanager
 
 
@@ -114,7 +115,7 @@ async def ask_agent(request: Request):
         "client_ip": request.client.host,
     }))
 
-    response = ask(question)
+    response = await asyncio.to_thread(ask, question)
 
     logger.info(json.dumps({
         "event": "agent_response",

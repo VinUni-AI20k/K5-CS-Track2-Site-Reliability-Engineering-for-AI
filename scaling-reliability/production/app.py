@@ -22,6 +22,7 @@ import json
 import logging
 import uuid
 from datetime import datetime, timezone
+import asyncio
 from contextlib import asynccontextmanager
 
 
@@ -31,20 +32,23 @@ from pydantic import BaseModel
 import uvicorn
 from utils.mock_llm import ask
 
-# ── Redis (optional — fallback to in-memory dict nếu không có Redis)
+# Local mode may fall back to memory. Compose/production sets REDIS_REQUIRED=true,
+# so the stateless demo cannot silently claim success without shared storage.
+REDIS_REQUIRED = os.getenv("REDIS_REQUIRED", "false").strip().lower() in {"1", "true", "yes"}
+_memory_store: dict = {}
 try:
     import redis
     REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-    _redis = redis.from_url(REDIS_URL, decode_responses=True)
+    _redis = redis.from_url(REDIS_URL, decode_responses=True, socket_connect_timeout=2, socket_timeout=2)
     _redis.ping()
     USE_REDIS = True
     print("✅ Connected to Redis")
-except Exception:
+except Exception as exc:
+    if REDIS_REQUIRED:
+        raise RuntimeError("REDIS_REQUIRED=true but Redis is unavailable; refusing in-memory fallback.") from exc
     USE_REDIS = False
-    _memory_store: dict = {}
-    print("⚠️  Redis not available — using in-memory store (not scalable!)")
-
-
+    _redis = None
+    print("⚠️  Redis not available — using in-memory store (local demo only)")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -142,7 +146,7 @@ async def chat(body: ChatRequest):
     # Gọi LLM với context (trong mock, ta chỉ dùng câu hỏi hiện tại)
     session = load_session(session_id)
     history = session.get("history", [])
-    answer = ask(body.question)
+    answer = await asyncio.to_thread(ask, body.question)
 
     # Lưu response vào history
     append_to_history(session_id, "assistant", answer)
@@ -151,7 +155,7 @@ async def chat(body: ChatRequest):
         "session_id": session_id,
         "question": body.question,
         "answer": answer,
-        "turn": len([m for m in history if m["role"] == "user"]) + 1,
+        "turn": len([m for m in history if m["role"] == "user"]),
         "served_by": INSTANCE_ID,  # ← thấy rõ bất kỳ instance nào cũng serve được
         "storage": "redis" if USE_REDIS else "in-memory",
     }
@@ -184,37 +188,41 @@ def delete_session(session_id: str):
 # Health / Metrics
 # ──────────────────────────────────────────────────────────
 
+def redis_is_healthy() -> bool:
+    if not USE_REDIS:
+        return False
+    try:
+        _redis.ping()
+        return True
+    except Exception:
+        return False
+
+
 @app.get("/health")
 def health():
-    redis_ok = False
-    if USE_REDIS:
-        try:
-            _redis.ping()
-            redis_ok = True
-        except Exception:
-            redis_ok = False
-
-    status = "ok" if (not USE_REDIS or redis_ok) else "degraded"
-
+    # Liveness is process health; dependency checks belong to readiness.
     return {
-        "status": status,
+        "status": "ok",
         "instance_id": INSTANCE_ID,
         "uptime_seconds": round(time.time() - START_TIME, 1),
         "storage": "redis" if USE_REDIS else "in-memory",
-        "redis_connected": redis_ok if USE_REDIS else "N/A",
+        "redis_connected": redis_is_healthy() if USE_REDIS else False,
     }
 
 
 @app.get("/ready")
 def ready():
-    if USE_REDIS:
-        try:
-            _redis.ping()
-        except Exception:
-            raise HTTPException(503, "Redis not available")
-    return {"ready": True, "instance": INSTANCE_ID}
-
+    redis_ok = redis_is_healthy()
+    if REDIS_REQUIRED and not redis_ok:
+        raise HTTPException(503, "Redis required but not available")
+    if USE_REDIS and not redis_ok:
+        raise HTTPException(503, "Redis connection lost")
+    return {
+        "ready": True,
+        "instance": INSTANCE_ID,
+        "storage": "redis" if USE_REDIS else "in-memory-local-fallback",
+    }
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8000))
-    uvicorn.run(app, host="0.0.0.0", port=port, reload=True)
+    uvicorn.run(app, host="0.0.0.0", port=port, reload=False)

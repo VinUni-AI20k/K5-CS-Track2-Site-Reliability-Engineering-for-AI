@@ -19,6 +19,7 @@ Test:
          -d '{"question":"hello"}' \\
          http://localhost:8000/ask
 """
+import asyncio
 import os
 
 
@@ -76,7 +77,7 @@ async def ask_agent(
         raise HTTPException(status_code=422, detail="question is required")
     return {
         "question": question,
-        "answer": ask(question),
+        "answer": await asyncio.to_thread(ask, question),
     }
 
 

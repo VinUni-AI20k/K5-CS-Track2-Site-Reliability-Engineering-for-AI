@@ -52,7 +52,8 @@ def execute_weather_tool(location: str):
         span.set_attribute("tool.args.location", location)
         time.sleep(0.1)  # Giả lập thời gian gọi API
         result = {"location": location, "temperature": "28C", "condition": "Sunny"}
-        span.set_attribute("tool.result", str(result))
+        span.set_attribute("tool.result.location", "Hanoi")
+        span.set_attribute("tool.result.condition", result["condition"])
         return result
 
 def call_llm(prompt: str, model_name: str = "claude-3-5-sonnet"):
@@ -61,13 +62,13 @@ def call_llm(prompt: str, model_name: str = "claude-3-5-sonnet"):
         span.set_attribute("gen_ai.system", "anthropic")
         span.set_attribute("gen_ai.request.model", model_name)
         span.set_attribute("gen_ai.request.temperature", 0.7)
-        span.set_attribute("gen_ai.prompt", prompt)
+        span.set_attribute("gen_ai.prompt_length", len(prompt))
         
         time.sleep(0.3)  # Giả lập thời gian LLM sinh câu trả lời
         
         response_text = "Thời tiết tại Hà Nội hôm nay rất đẹp, 28°C và có nắng."
         
-        span.set_attribute("gen_ai.completion", response_text)
+        span.set_attribute("gen_ai.completion_length", len(response_text))
         span.set_attribute("gen_ai.usage.input_tokens", 150)
         span.set_attribute("gen_ai.usage.output_tokens", 45)
         span.set_attribute("gen_ai.usage.total_tokens", 195)
@@ -80,7 +81,7 @@ async def chat_agent(request: Request):
     user_query = data.get("query", "Thời tiết Hà Nội thế nào?")
     
     current_span = trace.get_current_span()
-    current_span.set_attribute("user.query", user_query)
+    current_span.set_attribute("user.query_length", len(user_query))
     
     tool_data = execute_weather_tool(location="Hanoi")
     final_prompt = f"User query: {user_query}. Context: {tool_data}"

@@ -19,7 +19,10 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 # ─────────────────────────────────────────────
 # Config
 # ─────────────────────────────────────────────
-SECRET_KEY = os.getenv("JWT_SECRET", "super-secret-change-in-production-please")
+_DEFAULT_SECRET = "super-secret-change-in-production-please"
+SECRET_KEY = os.getenv("JWT_SECRET", _DEFAULT_SECRET)
+if os.getenv("ENVIRONMENT", "development").lower() == "production" and (not SECRET_KEY or SECRET_KEY == _DEFAULT_SECRET):
+    raise RuntimeError("JWT_SECRET must be set to a strong value in production.")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 

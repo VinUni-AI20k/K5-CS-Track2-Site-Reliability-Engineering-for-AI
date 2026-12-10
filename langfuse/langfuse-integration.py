@@ -13,7 +13,7 @@ app = FastAPI(title="AI Agent Observability with Langfuse")
 # ==============================================================================
 # 1. MÔ PHỎNG TOOL CALL VỚI DECORATOR @observe
 # ==============================================================================
-@observe(name="tool_execution")
+@observe(name="tool_execution", capture_input=False, capture_output=False)
 def execute_weather_tool(location: str):
     """
     Decorator @observe sẽ tự động tạo một Span con (Observation)
@@ -32,7 +32,7 @@ def execute_weather_tool(location: str):
 # ==============================================================================
 # 2. MÔ PHỎNG LLM CALL VỚI DECORATOR @observe(as_type="generation")
 # ==============================================================================
-@observe(as_type="generation", name="llm_generation")
+@observe(as_type="generation", name="llm_generation", capture_input=False, capture_output=False)
 def call_llm(prompt: str, model_name: str = "claude-3-5-sonnet"):
     """
     Đánh dấu as_type="generation" giúp Langfuse nhận diện đây là lượt gọi LLM,
@@ -43,8 +43,8 @@ def call_llm(prompt: str, model_name: str = "claude-3-5-sonnet"):
 
     get_client().update_current_generation(
         model=model_name,
-        input=prompt,
-        output=response_text,
+        input={"redacted": True, "prompt_length": len(prompt)},
+        output={"redacted": True, "response_length": len(response_text)},
         usage_details={
             "input": 150,
             "output": 45,
@@ -61,7 +61,7 @@ def call_llm(prompt: str, model_name: str = "claude-3-5-sonnet"):
 # ==============================================================================
 # 3. API ENDPOINT CHÍNH (ROOT TRACE)
 # ==============================================================================
-@observe(name="chat_agent_endpoint")
+@observe(name="chat_agent_endpoint", capture_input=False, capture_output=False)
 async def handle_chat_logic(user_query: str, user_id: str):
     """
     Hàm xử lý chính của Agent. @observe ở đây đóng vai trò tạo Root Trace.

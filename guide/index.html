@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day25 · SRE cho dịch vụ AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#26364d;--text:#edf4ff;--muted:#a9b9ce;--accent:#61d5c5;--gold:#ffd166}*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1220,#10233a);color:var(--text);font:16px/1.6 system-ui,"Segoe UI",sans-serif}header,main,footer{max-width:1000px;margin:auto;padding:24px}header{padding-top:54px}h1{font-size:clamp(2.2rem,6vw,4.2rem);line-height:1.05;margin:.2em 0;color:var(--accent)}h2{margin:0 0 10px}h3{color:var(--gold)}p,li{color:var(--muted)}a{color:var(--accent)}.meta,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin:24px 0}.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:4px 10px;color:var(--gold);margin:4px}code,pre{font-family:Consolas,monospace}pre{overflow:auto;background:#080d16;padding:14px;border-radius:10px;color:#d5e6ff}nav a{display:inline-block;padding:6px 12px}.warn{border-left:4px solid var(--gold);padding-left:14px}footer{border-top:1px solid var(--line);margin-top:36px}
+</style>
+</head>
+<body>
+<header>
+<span class="pill">K5 · Track 2 · Day25 · Bài cá nhân</span>
+<h1>SRE cho dịch vụ AI</h1>
+<p>Thực hành cách giữ agent đáng tin cậy: cấu hình, health/readiness, shutdown, retry, gateway, scale, tracing, log và bảo vệ PII.</p>
+<div class="meta"><b>Hạn nộp:</b> 23:59 GMT+7 ngày học Day25 theo lịch lớp/LMS.<br><b>Repo cá nhân:</b> <code>K5-CS-Track2-DAY25-HoVaTen-MSSV-Site-Reliability-Engineering-for-AI</code><br><b>Kiểm tra nội dung:</b> <code>python verify_frozen.py</code></div>
+<nav aria-label="Mục lục"><a href="#path">Lộ trình</a><a href="#run">Chạy lab</a><a href="#submit">Nộp bài</a><a href="#links">Tài liệu</a></nav>
+</header>
+<main>
+<section id="path"><h2>Lộ trình 8 phần</h2><div class="grid">
+<article class="card"><h3>1 · 12-factor</h3><p>So sánh localhost với production; nạp cấu hình từ environment và `.env`, fail fast nếu thiếu key.</p><a href="../localhost-vs-production/README.md">Mở hướng dẫn lab</a></article>
+<article class="card"><h3>2 · Resilience & scale</h3><p>Health/readiness, graceful shutdown, Redis session, Nginx và kiểm tra 3 instance.</p><a href="../scaling-reliability/README.md">Mở hướng dẫn lab</a></article>
+<article class="card"><h3>3 · Retry</h3><p>Exponential backoff có trần và full jitter; chạy ba tình huống.</p><a href="../jitter.py">Mở mã demo</a></article>
+<article class="card"><h3>4 · API Gateway</h3><p>API key, JWT, role, rate limit và cost guard; phân biệt giới hạn demo in-memory.</p><a href="../api-gateway/README.md">Mở hướng dẫn lab</a></article>
+<article class="card"><h3>5 · OpenTelemetry</h3><p>Tạo trace tool/LLM và xem trong Jaeger. Không gửi prompt/PII thô.</p><a href="../opentelemetry/README.md">Mở hướng dẫn lab</a></article>
+<article class="card"><h3>6 · Langfuse</h3><p>LLM observation với generation, usage và metadata; cần tài khoản/key.</p><a href="../langfuse/README.md">Mở hướng dẫn lab</a></article>
+<article class="card"><h3>7 · Structured logs</h3><p>JSON logs và contextvars để lần từng request.</p><a href="../structured-logs.py">Mở mã demo</a></article>
+<article class="card"><h3>8 · PII scrubbing</h3><p>So sánh regex và NER; hiểu giới hạn ngôn ngữ của model.</p><a href="../pii-scrubbing.py">Mở mã demo</a></article>
+</div></section>
+<section id="run" class="card"><h2>Chạy nhanh trên Windows</h2><pre>py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+# Cài requirements của lab đang làm, ví dụ:
+pip install -r scaling-reliability\production\requirements.txt
+cd scaling-reliability\production
+docker compose up --build --scale agent=3</pre><p>Docker Desktop phải đang chạy. Bài scale tự fail nếu Redis không sẵn sàng hoặc kết quả không qua nhiều instance/không đủ lịch sử.</p><p class="warn">`FROZEN.sha256` kiểm tra hash file hướng dẫn và mã nguồn mẫu; nó không chứng minh đã chạy xong lab. Báo cáo cần chứa bằng chứng thật đã che secret/PII.</p></section>
+<section id="submit" class="grid"><article class="card"><h2>Nộp bài</h2><ol><li>Fork repo theo đúng tên cá nhân.</li><li>Điền `report/individual/MSSV_HoTen.md` dựa trên `TEMPLATE.md`.</li><li>Lưu bằng chứng đã che key trong `submission/evidence/`.</li><li>Chạy `python verify_frozen.py`, kiểm tra diff/secret, push fork và nộp link LMS trước deadline.</li></ol></article><article class="card"><h2>Rubric 100 điểm</h2><p>12-factor 15 · scale 20 · retry 10 · gateway 15 · OpenTelemetry 12 · Langfuse 10 · log 8 · PII 10.</p><p>Điểm yêu cầu dựa trên bằng chứng cá nhân và khả năng giải thích kết quả/failure mode.</p></article></section>
+<section id="links" class="card"><h2>Điều hướng tài liệu</h2><ul><li><a href="../README.md">README tổng quan</a></li><li><a href="../RULES.md">Quy định</a></li><li><a href="../RUBRIC.md">Rubric chi tiết</a></li><li><a href="../SUBMISSION.md">Quy cách tên và nộp</a></li></ul><p>Trang này dùng CSS nhúng, không tải thư viện hay font ngoài; nội dung chính xem được khi mở trực tiếp từ ổ đĩa.</p></section>
+</main><footer>LAB Day25 · Site Reliability Engineering for AI · Hướng dẫn offline</footer>
+</body></html>

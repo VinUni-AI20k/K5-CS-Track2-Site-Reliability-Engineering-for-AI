@@ -69,14 +69,22 @@ for i, question in enumerate(questions, 1):
 print("-" * 60)
 print(f"Total requests: {len(questions)}")
 print(f"Instances used: {instances_seen}")
-print(f"✅ All requests served despite different instances!" if len(instances_seen) > 1
-      else "ℹ️  Only 1 instance (scale up với: docker compose up --scale agent=3)")
+if len(instances_seen) < 2:
+    raise AssertionError(
+        "Requests did not reach at least two agent instances; check Nginx DNS/load balancing and --scale agent=3."
+    )
 
-# Verify history is intact
-print("\n--- Conversation History ---")
+# Verify every turn survived shared storage and appears exactly once.
 history = get(f"/chat/{session_id}/history")
-print(f"Total messages: {history['count']}")
-for msg in history["messages"]:
-    print(f"  [{msg['role']}]: {msg['content'][:60]}...")
+messages = history.get("messages", [])
+expected_roles = [role for _ in questions for role in ("user", "assistant")]
+if history.get("count") != len(questions) * 2 or len(messages) != len(questions) * 2:
+    raise AssertionError(f"Expected {len(questions) * 2} history messages, got {history.get('count')}.")
+if [message.get("role") for message in messages] != expected_roles:
+    raise AssertionError("History roles/order are incomplete or duplicated.")
+if [message.get("content") for message in messages if message.get("role") == "user"] != questions:
+    raise AssertionError("Stored user questions differ from the requests sent.")
 
-print("\n✅ Session history preserved across all instances via Redis!")
+print(f"History messages verified: {len(messages)}")
+print("✅ Requests reached multiple instances.")
+print("✅ Session history is complete and preserved in shared storage.")

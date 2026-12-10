@@ -160,3 +160,13 @@ Các span được FastAPI Instrumentor tự động tạo:
 > **Kết luận**: `llm.generate` chiếm **74% tổng thời gian** — đây là bottleneck chính.
 > Trong production với LLM thật, con số này sẽ còn lớn hơn rất nhiều.
 > Trace waterfall giúp nhìn ra điều này ngay lập tức mà không cần đoán.
+
+## Windows PowerShell
+
+```powershell
+docker run -d --name jaeger -e COLLECTOR_OTLP_ENABLED=true -p 16686:16686 -p 4317:4317 -p 4318:4318 jaegertracing/all-in-one:latest
+pip install -r requirements.txt
+py oltp.py
+```
+
+Từ cửa sổ khác gửi request: `Invoke-RestMethod -Method Post -Uri http://localhost:8000/chat -ContentType "application/json" -Body (@{ query = "Thời tiết Hà Nội thế nào?" } | ConvertTo-Json)`.

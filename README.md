@@ -4,6 +4,8 @@ Bộ lab thực hành cho buổi **Ngày 25 — Site Reliability Engineering cho
 
 Mọi ví dụ dùng **mock LLM** (`utils/mock_llm.py`), nên **không cần API key LLM thật**. Riêng lab `langfuse/` cần key của Langfuse.
 
+> **Bài cá nhân · K5 · Track 2 · Day25. Hạn nộp:** 23:59 GMT+7 ngày học Day25 theo lịch lớp/LMS. Thông tin đặt tên và nộp bài ở [SUBMISSION.md](SUBMISSION.md); cách chấm ở [RUBRIC.md](RUBRIC.md).
+
 ---
 
 ## Cấu trúc repo
@@ -18,7 +20,14 @@ Mọi ví dụ dùng **mock LLM** (`utils/mock_llm.py`), nên **không cần API
 ├── jitter.py                  # Retry với exponential backoff + full jitter
 ├── structured-logs.py         # Log JSON với structlog + correlation_id (contextvars)
 ├── pii-scrubbing.py           # Che PII: regex + Microsoft Presidio
-└── utils/mock_llm.py          # Mock LLM dùng chung (mỗi lab có bản sao trong utils/ riêng)
+├── utils/mock_llm.py          # Mock LLM dùng chung (mỗi lab có bản sao trong utils/ riêng)
+├── guide/index.html           # Hướng dẫn trực quan chạy offline
+├── RULES.md · RUBRIC.md       # Quy định làm bài và rubric 100 điểm
+├── SUBMISSION.md              # Tên repo, deadline và checklist nộp
+├── report/individual/         # Mẫu báo cáo cá nhân
+├── tests/                     # Regression và kiểm tra tài liệu offline
+├── verify_frozen.py           # Verifier hash bằng standard library
+└── FROZEN.sha256              # Hash source, docs, tests và guide
 ```
 
 ## Lab gắn với phần nào của bài giảng
@@ -26,7 +35,7 @@ Mọi ví dụ dùng **mock LLM** (`utils/mock_llm.py`), nên **không cần API
 | Phần bài giảng | Lab | Chứng minh điều gì |
 |---|---|---|
 | 1 · SLIs, SLOs, error budget | `opentelemetry/` | Trace tách latency theo từng bước (tool call, LLM call) để tìm bottleneck |
-| 1 · SLIs, SLOs, error budget | `langfuse/`, `pii-scrubbing.py` | Trace LLM kèm model/token/cost làm nguồn chấm chất lượng; che PII trước khi lưu |
+| 1 · SLIs, SLOs, error budget | `langfuse/`, `pii-scrubbing.py` | Trace metadata model/token/cost đã bỏ nội dung prompt/response; demo PII scrubbing và giới hạn của nó |
 | 2 · Resilience | `localhost-vs-production/` | Config từ env, không hardcode secret, có `/health`, `/ready`, log JSON |
 | 2 · Resilience | `scaling-reliability/develop/` | Liveness/readiness probe; SIGTERM không làm mất request đang xử lý |
 | 2 · Resilience | `jitter.py` | Retry có trần, exponential backoff và full jitter |
@@ -38,37 +47,56 @@ Mọi ví dụ dùng **mock LLM** (`utils/mock_llm.py`), nên **không cần API
 
 ## Yêu cầu
 
-- **Python 3.10+**
+- **Python 3.10+** (nên dùng Python 3.11 để khớp Docker demo)
 - **Docker** và **Docker Compose** — cho `scaling-reliability/production/` và Jaeger (`opentelemetry/`)
 - **Tài khoản Langfuse** — chỉ cho `langfuse/`
 
-Khuyến nghị tạo virtualenv riêng cho từng lab:
+### Windows PowerShell
 
-```bash
-cd <thư-mục-lab>
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+# Từ root, cài dependency đúng lab trước khi chạy:
+pip install -r localhost-vs-production\production\requirements.txt
 ```
 
-> Hầu hết các lab chạy ở cổng **8000** — chạy lần lượt từng lab, tắt lab trước rồi mới chạy lab sau.
+### macOS / Linux
+
+```bash
+cd <thu-muc-lab>
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+> Hầu hết các lab chạy ở cổng **8000** — chạy lần lượt từng lab, tắt lab trước rồi mới chạy lab sau. Mở [hướng dẫn HTML offline](guide/index.html) để xem luồng thực hành; kiểm tra hash bằng `python verify_frozen.py`.
 
 ---
 
+## Kiểm tra hồi quy
+
+```powershell
+py -m compileall -q .
+py -m unittest discover -s tests -v
+py verify_frozen.py
+```
+
+Bộ test tự động khóa lỗi reset daily budget. Lab Docker/Jaeger/Langfuse vẫn cần chạy theo hướng dẫn riêng; test cú pháp không thay thế kiểm tra end-to-end.
 ## Chạy nhanh từng lab
 
 ### 1. `localhost-vs-production/` — 12-factor
 
-```bash
-# Bản "kiểu localhost" — đếm xem có bao nhiêu anti-pattern
-cd localhost-vs-production/develop && python app.py
+```powershell
+# Bản kiểu localhost
+Set-Location localhost-vs-production\develop
+py app.py
 
 # Bản production
-cd localhost-vs-production/production
-cp .env.example .env
-python app.py
-curl http://localhost:8000/health
-curl http://localhost:8000/ready
+Set-Location ..\production
+Copy-Item .env.example .env
+# App tự nạp .env; giữ ENVIRONMENT=development để dùng mock.
+py app.py
+Invoke-RestMethod http://localhost:8000/health
+Invoke-RestMethod http://localhost:8000/ready
 ```
 
 Với `ENVIRONMENT=production` mà thiếu `AGENT_API_KEY`, `config.py` sẽ không cho app khởi động (fail fast).
@@ -94,8 +122,7 @@ Kết quả mong đợi: cả 2 request đều trả `200`, server chỉ tắt s
 
 ```bash
 cd scaling-reliability/production
-touch .env.local                   # docker-compose.yml đọc file này; nó bị .gitignore nên clone mới sẽ không có
-docker compose up --scale agent=3
+docker compose up --build --scale agent=3
 
 # Terminal khác
 python test_stateless.py
@@ -199,11 +226,39 @@ So sánh hai kết quả: chỉ dùng regex sẽ che được email, số điệ
 - [ ] Retry trong `jitter.py` dừng đúng sau `max_attempts`, thời gian chờ có jitter
 - [ ] Vượt quota nhận `429`; vượt budget nhận `402`
 - [ ] 3 instance sau Nginx, session vẫn liền mạch qua Redis
-- [ ] Trace có `tool.execute` và `llm.generate` kèm thuộc tính `gen_ai.*`
+- [ ] Trace có `tool.execute` và `llm.generate` kèm thuộc tính `gen_ai.*`, không lưu prompt/response thô
 - [ ] Log JSON có `correlation_id`, không còn PII hay secret
 
+## Quy định bài nộp
+
+- [Quy định và an toàn](RULES.md)
+- [Rubric 100 điểm](RUBRIC.md)
+- [Quy cách repo, deadline và nộp bài](SUBMISSION.md)
+- [Mẫu báo cáo cá nhân](report/individual/TEMPLATE.md)
+- [Hướng dẫn trực quan offline](guide/index.html)
+- [Kiểm tra hash FROZEN](FROZEN.sha256)
 ## Lưu ý về secrets
 
 - File `.env` và `.env.*` đã nằm trong `.gitignore` — **không commit** key thật. Dùng `.env.example` làm mẫu.
-- `api-gateway/production/auth.py` có giá trị mặc định cho `JWT_SECRET` chỉ để demo; khi chạy thật phải đặt biến môi trường `JWT_SECRET`.
+- `api-gateway/production/auth.py` chỉ dùng JWT secret mẫu trong development; `ENVIRONMENT=production` sẽ fail-fast nếu `JWT_SECRET` rỗng hoặc còn giá trị mẫu.
 - Rate limiter và cost guard trong `api-gateway/` lưu in-memory để dễ demo; khi chạy nhiều instance cần chuyển sang Redis.
+
+## Windows PowerShell notes
+
+Các khối lệnh `bash` ở trên dùng cú pháp macOS/Linux. Trên Windows, dùng `Set-Location` thay `cd`, `py` thay `python3`, và `Invoke-RestMethod` hoặc `curl.exe` thay `curl` alias của PowerShell. Riêng graceful shutdown, nhấn **Ctrl+C** trong cửa sổ server; không dùng `Stop-Process` vì đó là kết thúc cưỡng bức.
+
+Ví dụ chạy API Gateway Basic trong cửa sổ PowerShell:
+
+```powershell
+Set-Location api-gateway\develop
+$env:AGENT_API_KEY = "my-secret-key"
+py app.py
+```
+
+Ví dụ gọi API từ cửa sổ khác:
+
+```powershell
+$headers = @{ "X-API-Key" = "my-secret-key" }
+$body = @{ question = "hello" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/ask -Headers $headers -ContentType "application/json" -Body $body
+```

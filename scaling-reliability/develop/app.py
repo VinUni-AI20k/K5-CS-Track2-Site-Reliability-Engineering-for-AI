@@ -23,6 +23,7 @@ import time
 import signal
 import logging
 from datetime import datetime, timezone
+import asyncio
 from contextlib import asynccontextmanager
 
 
@@ -94,7 +95,7 @@ def root():
 async def ask_agent(question: str):
     if not _is_ready:
         raise HTTPException(503, "Agent not ready")
-    return {"answer": ask(question)}
+    return {"answer": await asyncio.to_thread(ask, question)}
 
 
 # ──────────────────────────────────────────────────────────

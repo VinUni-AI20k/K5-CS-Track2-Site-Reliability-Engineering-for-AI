@@ -209,7 +209,7 @@ Client → Nginx (port 8080) → Round-robin → Agent Instance 1
 
 ```bash
 cd production
-docker compose up --scale agent=3
+docker compose up --build --scale agent=3
 ```
 
 ### Test
@@ -265,4 +265,17 @@ curl -X POST http://localhost:8080/chat \
 | Scale | 1 instance | N instances |
 | Session | Mất khi restart | Bền vững, TTL 1 giờ |
 | Load balancer | Không có | Nginx round-robin |
-| Deploy | `python app.py` | `docker compose up --scale agent=3` |
+| Deploy | `python app.py` | `docker compose up --build --scale agent=3` |
+
+## Windows PowerShell · graceful shutdown
+
+Mở hai cửa sổ PowerShell. Cửa sổ 1: `Set-Location develop`, sau đó `py app.py`. Cửa sổ 2:
+
+```powershell
+$jobs = 1..2 | ForEach-Object { Start-Job { Invoke-RestMethod -Method Post -Uri "http://localhost:8000/ask?question=hello" } }
+Start-Sleep -Milliseconds 500
+# Nhấn Ctrl+C trong cửa sổ server để gửi SIGINT có thể xử lý.
+$jobs | Wait-Job -Timeout 15 | Receive-Job
+```
+
+Không dùng `Stop-Process` cho demo này vì thao tác đó kết thúc process cưỡng bức.

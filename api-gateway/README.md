@@ -101,3 +101,23 @@ Request
 1. Khi nào nên dùng API Key vs JWT vs OAuth2?
 2. Rate limit nên đặt bao nhiêu request/phút cho một AI agent?
 3. Nếu API key bị lộ, bạn phát hiện và xử lý như thế nào?
+
+## Windows PowerShell
+
+API Key demo, chạy từ thư mục `api-gateway/develop`:
+
+```powershell
+pip install -r requirements.txt
+$env:AGENT_API_KEY = "my-secret-key"
+py app.py
+```
+
+Gửi request từ cửa sổ khác:
+
+```powershell
+$headers = @{ "X-API-Key" = "my-secret-key" }
+$body = @{ question = "hello" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/ask -Headers $headers -ContentType "application/json" -Body $body
+```
+
+Với JWT, chạy app trong `api-gateway/production`, đăng nhập bằng `Invoke-RestMethod` rồi gửi access token trong header `Authorization: Bearer ...`. App fail-fast khi đặt `ENVIRONMENT=production` nhưng thiếu JWT secret riêng.
